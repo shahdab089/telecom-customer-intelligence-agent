@@ -1,0 +1,8 @@
+plan_id,plan_name,monthly_cost,data_limit_gb,plan_type,has_hotspot,has_streaming,international_included
+P001,Essentials,60.0,50,postpaid,False,False,False
+P002,Go5G,75.0,100,postpaid,True,False,False
+P003,Go5G Plus,90.0,-1,postpaid,True,True,True
+P004,Go5G Next,100.0,-1,postpaid,True,True,True
+P005,Business Unlimited,85.0,100,postpaid,True,False,False
+P006,Senior Essentials,45.0,50,postpaid,False,False,False
+P007,Prepaid Basic,30.0,10,prepaid,False,False,False
