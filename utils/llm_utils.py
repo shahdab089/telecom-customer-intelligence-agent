@@ -1,80 +1,61 @@
 """
-LLM Utility — Shared Gemini client with automatic rate-limit handling.
+LLM Utility — Shared LLM client with automatic rate-limit handling.
 =====================================================================
-All agents use this instead of calling Gemini directly.
-Handles 429 errors with exponential backoff + retry.
+All agents use this instead of calling LLM directly.
+
+UPDATED: Uses Groq (llama-3.3-70b) instead of Gemini for reliability.
 """
 
-import google.generativeai as genai
+from groq import Groq
 import os
 import time
 import json
 
-# Configure once
-genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
+# Configure Groq client
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-# Use gemini-2.0-flash as primary, fallback to 1.5-flash if needed
-PRIMARY_MODEL = "gemini-2.5-flash"
-FALLBACK_MODEL = "gemini-2.5-flash"
-
-_primary = genai.GenerativeModel(PRIMARY_MODEL)
-_fallback = genai.GenerativeModel(FALLBACK_MODEL)
+# Use llama-3.3-70b-versatile - fast and reliable
+PRIMARY_MODEL = "llama-3.3-70b-versatile"
 
 
 def call_gemini(prompt: str, max_retries: int = 3) -> str:
     """
-    Call Gemini with automatic retry on rate limit (429) errors.
-    
+    Call LLM (Groq) with automatic retry on rate limit errors.
+    Name kept as call_gemini for backward compatibility.
+
     - Retries up to 3 times with increasing wait times
-    - Falls back to gemini-1.5-flash if 2.0-flash keeps failing
     - Returns the response text
     """
-    models_to_try = [
-        (_primary, PRIMARY_MODEL),
-        (_fallback, FALLBACK_MODEL),
-    ]
-
     last_error = None
 
-    for model, model_name in models_to_try:
-        for attempt in range(max_retries):
-            try:
-                response = model.generate_content(prompt)
-                return response.text.strip()
+    for attempt in range(max_retries):
+        try:
+            response = client.chat.completions.create(
+                model=PRIMARY_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0
+            )
+            return response.choices[0].message.content.strip()
 
-            except Exception as e:
-                last_error = e
-                error_str = str(e).lower()
+        except Exception as e:
+            last_error = e
+            error_str = str(e).lower()
 
-                # Rate limit error — wait and retry
-                if "429" in str(e) or "quota" in error_str or "rate" in error_str:
-                    # Extract wait time from error if available, otherwise use backoff
-                    wait_time = (attempt + 1) * 15  # 15s, 30s, 45s
-                    
-                    # Try to parse the suggested retry delay
-                    if "retry in" in error_str:
-                        try:
-                            import re
-                            match = re.search(r'retry in (\d+)', error_str)
-                            if match:
-                                wait_time = int(match.group(1)) + 2  # Add buffer
-                        except Exception:
-                            pass
+            # Rate limit error — wait and retry
+            if "429" in str(e) or "quota" in error_str or "rate" in error_str:
+                wait_time = (attempt + 1) * 10  # 10s, 20s, 30s
 
-                    print(f"[Rate limited on {model_name}] Waiting {wait_time}s (attempt {attempt + 1}/{max_retries})...")
-                    time.sleep(wait_time)
-                    continue
+                print(f"[Rate limited] Waiting {wait_time}s (attempt {attempt + 1}/{max_retries})...")
+                time.sleep(wait_time)
+                continue
 
-                # Non-rate-limit error — don't retry, move to next model
-                else:
-                    print(f"[Error on {model_name}]: {e}")
-                    break
+            # Non-rate-limit error — don't retry
+            else:
+                print(f"[Error]: {e}")
+                break
 
-        # If all retries failed for this model, try next model
-        print(f"[Switching from {model_name} to fallback...]")
-
-    # All models and retries exhausted
-    raise Exception(f"All Gemini models failed after retries. Last error: {last_error}")
+    # All retries exhausted
+    raise Exception(f"LLM call failed after retries. Last error: {last_error}")
 
 
 def parse_json_response(response_text: str) -> dict:
