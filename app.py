@@ -354,16 +354,16 @@ def main():
     )
 
     # Check for API key
-    if not os.getenv("GOOGLE_API_KEY"):
-        st.error("⚠️ GOOGLE_API_KEY not found!")
+    if not os.getenv("GROQ_API_KEY"):
+        st.error("⚠️ GROQ_API_KEY not found!")
         st.markdown(
             """
             **Setup in 30 seconds:**
-            1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+            1. Go to [console.groq.com](https://console.groq.com)
             2. Click **Create API Key**
             3. Create a `.env` file in the project root:
             ```
-            GOOGLE_API_KEY=AIza...your-key-here
+            GROQ_API_KEY=gsk_...your-key-here
             ```
             4. Restart the app
             """
